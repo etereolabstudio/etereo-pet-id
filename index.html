@@ -638,6 +638,17 @@
                     <span class="label">Dirección</span>
                     <span id="direccion" class="value" style="text-align: left;">—</span>
                 </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color);">
+                    <button id="btn-share-ficha" type="button" class="btn btn-location" style="margin: 0; padding: 11px 10px; font-size: 0.68rem;" onclick="compartirFicha()">
+                        <i data-lucide="share-2" size="14"></i> Compartir ficha
+                    </button>
+                    <button id="btn-save-vcf" type="button" class="btn btn-location" style="margin: 0; padding: 11px 10px; font-size: 0.68rem;" onclick="descargarVCard()">
+                        <i data-lucide="user-plus" size="14"></i> Guardar contacto
+                    </button>
+                    <button id="btn-poster" type="button" class="btn btn-location" style="grid-column: 1 / -1; margin: 0; padding: 11px 12px; font-size: 0.68rem;" onclick="generarCartelBusqueda()">
+                        <i data-lucide="image-down" size="14"></i> Descargar cartel "Se busca" (Stories / WhatsApp)
+                    </button>
+                </div>
             </div>
 
             <div class="card fade-up" style="transition-delay: 0.82s;">
@@ -778,6 +789,28 @@
 
         let telefonoDueñoGlobal = '';
         let nombreMascotaGlobal = '';
+        let perfilActualGlobal = null;
+        let fotoUrlActualGlobal = '';
+
+        function escHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function renderTelefonoAccionable(telRaw, nombreMascota) {
+            const clean = String(telRaw || '').trim();
+            if (!clean) return '—';
+            const telHref = clean.replace(/[^0-9+]/g, '');
+            const wa = normalizarWa(clean);
+            const msg = encodeURIComponent(`¡Hola! Escaneé la placa de ${nombreMascota || 'tu mascota'} y la tengo conmigo.`);
+            return `<span style="display:inline-flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;">
+                <a href="tel:${escHtml(telHref)}" class="link-action" style="margin:0;">${escHtml(clean)} <i data-lucide="phone" size="12"></i></a>
+                ${wa.length >= 10 ? `<a href="https://wa.me/${escHtml(wa)}?text=${msg}" target="_blank" rel="noopener noreferrer" class="link-action" style="margin:0;">WA <i data-lucide="arrow-up-right" size="12"></i></a>` : ''}
+            </span>`;
+        }
 
         function mostrarError(mensaje) {
             const skeleton = document.getElementById('skeleton-screen');
@@ -880,6 +913,7 @@
 
             cargarPerfilPetId(idMascota)
                 .then(m => {
+                    perfilActualGlobal = m;
                     nombreMascotaGlobal = m.nombre;
 
                     document.title = `${m.nombre} | Etéreo`;
@@ -895,10 +929,12 @@
 
                     if (m.foto) {
                         const imgEl = document.getElementById('foto');
-                        imgEl.src = /^https?:\/\//i.test(m.foto)
+                        fotoUrlActualGlobal = /^https?:\/\//i.test(m.foto)
                             ? m.foto
                             : `fotos/${m.foto}?v=${new Date().getTime()}`;
+                        imgEl.src = fotoUrlActualGlobal;
                     } else {
+                        fotoUrlActualGlobal = '';
                         document.querySelector('.profile-pic-container').style.display = 'none';
                     }
 
@@ -932,8 +968,8 @@
                     }
 
                     document.getElementById('dueno').innerText = m.contacto_principal?.nombre || '—';
-                    document.getElementById('tel1').innerText = m.contacto_principal?.telefono || '—';
-                    document.getElementById('tel2').innerText = m.contacto_emergencia?.telefono || '—';
+                    document.getElementById('tel1').innerHTML = renderTelefonoAccionable(m.contacto_principal?.telefono, m.nombre);
+                    document.getElementById('tel2').innerHTML = renderTelefonoAccionable(m.contacto_emergencia?.telefono, m.nombre);
 
                     if (m.direccion_opcional) {
                         const dirCodificada = encodeURIComponent(m.direccion_opcional);
@@ -1086,6 +1122,258 @@
             tapsBPM = [];
             document.getElementById('bpm-display').innerText = "--";
             document.getElementById('bpm-status').innerText = "";
+        }
+
+        // ── COMPARTIR FICHA, GUARDAR CONTACTO (.VCF) Y CARTEL "SE BUSCA" ──
+        async function compartirFicha() {
+            const btn = document.getElementById('btn-share-ficha');
+            const original = btn ? btn.innerHTML : '';
+            const url = window.location.href;
+            const nombre = nombreMascotaGlobal || 'esta mascota';
+            const tel = perfilActualGlobal?.contacto_principal?.telefono || '';
+            const texto = `Ficha de rescate Pet ID · ${nombre}${tel ? ` · Contacto: ${tel}` : ''}\n${url}`;
+
+            try {
+                if (navigator.share) {
+                    await navigator.share({ title: `Pet ID · ${nombre}`, text: texto, url });
+                    return;
+                }
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(texto);
+                    if (btn) {
+                        btn.innerHTML = '<i data-lucide="check" size="14"></i> Enlace copiado';
+                        safeIcons();
+                        setTimeout(() => { btn.innerHTML = original; safeIcons(); }, 2200);
+                    }
+                    return;
+                }
+                window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
+            } catch (e) {
+                if (e?.name !== 'AbortError') {
+                    window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
+                }
+            }
+        }
+
+        function descargarVCard() {
+            if (!perfilActualGlobal) return;
+            const m = perfilActualGlobal;
+            const tel1 = (m.contacto_principal?.telefono || '').replace(/[^0-9+]/g, '');
+            const tel2 = (m.contacto_emergencia?.telefono || '').replace(/[^0-9+]/g, '');
+            const dueno = m.contacto_principal?.nombre || 'Tutor';
+            const lines = [
+                'BEGIN:VCARD',
+                'VERSION:3.0',
+                `FN:Pet ID ${m.nombre || ''} (${dueno})`,
+                `ORG:ETÉREO Pet ID`,
+                tel1 ? `TEL;TYPE=CELL,VOICE:${tel1}` : '',
+                tel2 ? `TEL;TYPE=HOME,VOICE:${tel2}` : '',
+                `URL:${window.location.href}`,
+                m.condiciones_medicas ? `NOTE:Alertas: ${String(m.condiciones_medicas).replace(/\r?\n/g, ' ')}` : '',
+                'END:VCARD'
+            ].filter(Boolean).join('\r\n');
+
+            const blob = new Blob([lines], { type: 'text/vcard;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ETEREO_PetID_${(m.nombre || 'mascota').replace(/[^a-zA-Z0-9_-]/g, '_')}.vcf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function loadPosterImage(src) {
+            return new Promise(resolve => {
+                if (!src) { resolve(null); return; }
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+            const words = String(text || '').split(/\s+/).filter(Boolean);
+            let line = '';
+            let lineCount = 0;
+            for (let i = 0; i < words.length; i++) {
+                const test = line ? `${line} ${words[i]}` : words[i];
+                if (ctx.measureText(test).width > maxWidth && line) {
+                    ctx.fillText(line, x, y + lineCount * lineHeight);
+                    line = words[i];
+                    lineCount++;
+                    if (lineCount >= maxLines) return y + lineCount * lineHeight;
+                } else {
+                    line = test;
+                }
+            }
+            if (line && lineCount < maxLines) {
+                ctx.fillText(line, x, y + lineCount * lineHeight);
+                lineCount++;
+            }
+            return y + lineCount * lineHeight;
+        }
+
+        async function generarCartelBusqueda() {
+            if (!perfilActualGlobal) return;
+            const btn = document.getElementById('btn-poster');
+            const original = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i data-lucide="loader" size="14"></i> Generando cartel...';
+                safeIcons();
+            }
+
+            try {
+                const m = perfilActualGlobal;
+                const W = 1080, H = 1350;
+                const canvas = document.createElement('canvas');
+                canvas.width = W;
+                canvas.height = H;
+                const ctx = canvas.getContext('2d');
+
+                // Fondo nocturno editorial ETÉREO
+                const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+                bgGrad.addColorStop(0, '#14111A');
+                bgGrad.addColorStop(1, '#0B090F');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, W, H);
+
+                // Borde fino editorial + franja superior de alerta
+                ctx.strokeStyle = 'rgba(221, 142, 92, 0.45)';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(42, 42, W - 84, H - 84);
+
+                ctx.fillStyle = '#E06D53';
+                ctx.fillRect(42, 42, W - 84, 118);
+
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#121016';
+                ctx.font = '700 44px "Space Mono", monospace';
+                ctx.fillText('SE BUSCA · AYÚDAME A VOLVER', W / 2, 116);
+
+                // Foto circular centrada (o emblema si no hay foto)
+                const cx = W / 2, cy = 415, r = 205;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, r + 10, 0, Math.PI * 2);
+                ctx.strokeStyle = '#DD8E5C';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.clip();
+
+                const petImg = await loadPosterImage(fotoUrlActualGlobal);
+                if (petImg) {
+                    const scale = Math.max((r * 2) / petImg.width, (r * 2) / petImg.height);
+                    const dw = petImg.width * scale;
+                    const dh = petImg.height * scale;
+                    ctx.drawImage(petImg, cx - dw / 2, cy - dh / 2, dw, dh);
+                } else {
+                    ctx.fillStyle = '#1E1A26';
+                    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+                    ctx.fillStyle = '#DD8E5C';
+                    ctx.font = '700 96px Georgia, serif';
+                    ctx.fillText((m.nombre || 'E').slice(0, 1).toUpperCase(), cx, cy + 32);
+                }
+                ctx.restore();
+
+                // Nombre y raza
+                ctx.fillStyle = '#F2ECE0';
+                ctx.font = '700 84px Georgia, serif';
+                ctx.fillText(String(m.nombre || 'MASCOTA').toUpperCase(), W / 2, 720);
+
+                ctx.fillStyle = '#DD8E5C';
+                ctx.font = '400 30px "Space Mono", monospace';
+                const sub = [m.especie_raza, m.sexo].filter(Boolean).join(' · ') || 'MASCOTA PROTEGIDA POR ETÉREO';
+                ctx.fillText(sub.slice(0, 44).toUpperCase(), W / 2, 775);
+
+                // Alerta médica (si existe)
+                let nextY = 845;
+                if (m.condiciones_medicas) {
+                    ctx.fillStyle = 'rgba(224, 109, 83, 0.16)';
+                    ctx.fillRect(92, nextY - 38, W - 184, 126);
+                    ctx.strokeStyle = 'rgba(224, 109, 83, 0.65)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(92, nextY - 38, W - 184, 126);
+                    ctx.fillStyle = '#F8B4A6';
+                    ctx.font = '700 22px "Space Mono", monospace';
+                    ctx.fillText('⚠ ALERTA MÉDICA', W / 2, nextY);
+                    ctx.fillStyle = '#F2ECE0';
+                    ctx.font = '400 26px sans-serif';
+                    wrapCanvasText(ctx, m.condiciones_medicas, W / 2, nextY + 38, W - 240, 34, 2);
+                    nextY += 130;
+                }
+
+                // Caja de teléfonos grandes
+                ctx.fillStyle = 'rgba(237, 230, 214, 0.06)';
+                ctx.fillRect(92, nextY, W - 184, 210);
+                ctx.strokeStyle = 'rgba(237, 230, 214, 0.18)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(92, nextY, W - 184, 210);
+
+                ctx.fillStyle = '#9D96A8';
+                ctx.font = '400 22px "Space Mono", monospace';
+                ctx.fillText('SI LO VES O LO TIENES, COMUNÍCATE DE INMEDIATO:', W / 2, nextY + 48);
+
+                ctx.fillStyle = '#F2ECE0';
+                ctx.font = '700 50px "Space Mono", monospace';
+                ctx.fillText(m.contacto_principal?.telefono || 'VER FICHA DIGITAL', W / 2, nextY + 118);
+
+                ctx.fillStyle = '#DD8E5C';
+                ctx.font = '400 26px "Space Mono", monospace';
+                const extraLine = m.contacto_emergencia?.telefono
+                    ? `EMERGENCIA: ${m.contacto_emergencia.telefono}`
+                    : (m.contacto_principal?.nombre ? `TUTOR: ${m.contacto_principal.nombre}` : '');
+                if (extraLine) ctx.fillText(extraLine, W / 2, nextY + 172);
+
+                // Pie de página con URL en vivo
+                ctx.fillStyle = '#9D96A8';
+                ctx.font = '400 22px "Space Mono", monospace';
+                ctx.fillText(`FICHA EN VIVO Y GPS: ${window.location.host}/${String(idMascota || '').toUpperCase()}`, W / 2, H - 106);
+
+                ctx.fillStyle = '#DD8E5C';
+                ctx.font = '700 20px "Space Mono", monospace';
+                ctx.fillText('ETÉREO PET ID · WWW.ETEREOMX.COM', W / 2, H - 68);
+
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                if (!blob) throw new Error('NO_BLOB');
+
+                const filename = `SE_BUSCA_${(m.nombre || 'MASCOTA').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+                const file = new File([blob], filename, { type: 'image/png' });
+
+                if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        title: `Se busca: ${m.nombre || 'Mascota'}`,
+                        text: `Ayúdanos a encontrar a ${m.nombre || 'esta mascota'}. Ficha en vivo: ${window.location.href}`,
+                        files: [file]
+                    });
+                } else {
+                    const dlUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = dlUrl;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+                }
+            } catch (e) {
+                if (e?.name !== 'AbortError') {
+                    alert('No se pudo generar el cartel en este navegador. Intenta desde Chrome o Safari.');
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = original;
+                    safeIcons();
+                }
+            }
         }
 
         // ── ACORDEÓN DE GUÍA ──
