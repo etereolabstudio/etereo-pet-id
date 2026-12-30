@@ -19,6 +19,7 @@
 
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 
     <style>
         /* =========================================
@@ -101,7 +102,7 @@
             background-image: url('data:image/svg+xml;utf8,%3Csvg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"%3E%3Cfilter id="noiseFilter"%3E%3CfeTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/%3E%3C/filter%3E%3Crect width="100%25" height="100%25" filter="url(%23noiseFilter)"/%3E%3C/svg%3E');
         }
 
-        .container { width: 100%; max-width: 460px; padding: 30px 22px 80px; display: flex; flex-direction: column; align-items: center; position: relative; z-index: 1; }
+        .container { width: 100%; max-width: 460px; padding: 46px 22px 118px; display: flex; flex-direction: column; align-items: center; position: relative; z-index: 1; }
 
         /* =========================================
            2. MARCAS DE FOTOGRAMA — firma visual de esta ficha
@@ -270,6 +271,41 @@
             20% { opacity: 1; }
             70% { opacity: 0.9; }
             100% { opacity: 0; }
+        }
+
+        /* Barra flotante discreta de rescate al hacer scroll */
+        .rescue-dock {
+            position: fixed;
+            left: 50%;
+            bottom: max(14px, env(safe-area-inset-bottom, 14px));
+            transform: translate(-50%, 110px);
+            z-index: 800;
+            width: min(420px, calc(100% - 28px));
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 8px;
+            padding: 8px;
+            background: var(--nav-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 4px;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+        }
+        .rescue-dock.visible {
+            transform: translate(-50%, 0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .rescue-dock .btn {
+            min-height: 40px;
+            padding: 9px 10px;
+            margin: 0;
+            font-size: 0.64rem;
+            letter-spacing: 1px;
         }
 
         /* =========================================
@@ -570,6 +606,9 @@
                         <p style="color: var(--title-color); font-size: 0.85rem; line-height: 1.5; margin: 0; font-weight: 400;">
                             El pavimento podría estar quemando sus patas. Ubica al animal en la sombra de inmediato y ofrécele agua a temperatura ambiente.
                         </p>
+                        <a href="https://www.google.com/maps/search/veterinaria+urgencias+24+horas" target="_blank" rel="noopener noreferrer" class="link-action" style="margin-top: 10px;">
+                            Veterinaria 24h cercana <i data-lucide="arrow-up-right" size="12"></i>
+                        </a>
                     </div>
                 </div>
             </div>
@@ -645,8 +684,11 @@
                     <button id="btn-save-vcf" type="button" class="btn btn-location" style="margin: 0; padding: 11px 10px; font-size: 0.68rem;" onclick="descargarVCard()">
                         <i data-lucide="user-plus" size="14"></i> Guardar contacto
                     </button>
-                    <button id="btn-poster" type="button" class="btn btn-location" style="grid-column: 1 / -1; margin: 0; padding: 11px 12px; font-size: 0.68rem;" onclick="generarCartelBusqueda()">
-                        <i data-lucide="image-down" size="14"></i> Descargar cartel "Se busca" (Stories / WhatsApp)
+                    <button id="btn-poster-ocaso" type="button" class="btn btn-location" style="margin: 0; padding: 11px 8px; font-size: 0.64rem;" onclick="generarCartelBusqueda('ocaso')">
+                        <i data-lucide="moon" size="13"></i> Cartel Ocaso (Stories)
+                    </button>
+                    <button id="btn-poster-alba" type="button" class="btn btn-location" style="margin: 0; padding: 11px 8px; font-size: 0.64rem;" onclick="generarCartelBusqueda('alba')">
+                        <i data-lucide="sun" size="13"></i> Cartel Alba (Imprimir)
                     </button>
                 </div>
             </div>
@@ -704,6 +746,12 @@
                         <strong style="color: var(--title-color); font-size: 0.85rem; display: flex; align-items: center; gap: 6px;"><i data-lucide="home" size="13" style="color: var(--success);"></i> Entorno seguro</strong>
                         <p style="font-size: 0.82rem; margin-top: 6px; color: var(--text-color); line-height: 1.5;">Mantenlo en un espacio cerrado y tranquilo. Evita juntarlo con tus propias mascotas para prevenir peleas territoriales o contagios cruzados.</p>
                     </div>
+
+                    <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--card-border);">
+                        <a href="https://www.google.com/maps/search/veterinaria+urgencias+24+horas" target="_blank" rel="noopener noreferrer" class="btn btn-location" style="margin: 0; padding: 11px 12px; font-size: 0.68rem;">
+                            <i data-lucide="cross" size="14"></i> Buscar veterinaria 24h más cercana
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -712,6 +760,12 @@
                 <span class="sub">Archivo de recuerdos físicos</span>
                 <a href="https://www.etereomx.com/#mascotas" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-top:14px; font-family:'Space Mono', monospace; font-size:0.65rem; letter-spacing:1.2px; text-transform:uppercase; color:var(--accent); text-decoration:none; border-bottom:1px solid rgba(221,142,92,0.35); padding-bottom:3px;">Placa inteligente Etéreo · Protege a tu mascota desde $79 →</a>
             </div>
+        </div>
+
+        <div id="rescue-dock" class="rescue-dock" aria-label="Acciones rápidas de rescate">
+            <a id="dock-llamar" href="#" class="btn btn-primary"><i data-lucide="phone" size="13"></i> Llamar</a>
+            <a id="dock-wa" href="#" class="btn btn-secondary"><i data-lucide="message-circle" size="13"></i> WhatsApp</a>
+            <button type="button" class="btn btn-secondary" onclick="enviarUbicacion()" aria-label="Enviar ubicación GPS"><i data-lucide="map-pin" size="14"></i></button>
         </div>
     </div> <!-- FIN PERFIL VIEW -->
 
@@ -940,8 +994,24 @@
 
                     telefonoDueñoGlobal = (m.contacto_principal?.telefono || '').replace(/[^0-9+]/g, '');
                     const waDueño = normalizarWa(telefonoDueñoGlobal);
-                    document.getElementById('btn-llamar').href = `tel:${telefonoDueñoGlobal}`;
-                    document.getElementById('btn-wa').href = `https://wa.me/${waDueño}?text=${encodeURIComponent(`¡Hola! Escaneé la placa de ${m.nombre} y lo tengo conmigo.`)}`;
+                    const telHrefMain = `tel:${telefonoDueñoGlobal}`;
+                    const waHrefMain = `https://wa.me/${waDueño}?text=${encodeURIComponent(`¡Hola! Escaneé la placa de ${m.nombre} y lo tengo conmigo.`)}`;
+                    document.getElementById('btn-llamar').href = telHrefMain;
+                    document.getElementById('btn-wa').href = waHrefMain;
+                    const dockCall = document.getElementById('dock-llamar');
+                    const dockWa = document.getElementById('dock-wa');
+                    if (dockCall) dockCall.href = telHrefMain;
+                    if (dockWa) dockWa.href = waHrefMain;
+
+                    // Mostrar barra flotante de rescate solo cuando la botonera superior salga de pantalla
+                    const topActions = document.querySelector('.action-grid');
+                    const rescueDock = document.getElementById('rescue-dock');
+                    if (topActions && rescueDock && 'IntersectionObserver' in window) {
+                        const obs = new IntersectionObserver(entries => {
+                            rescueDock.classList.toggle('visible', !entries[0].isIntersecting);
+                        }, { threshold: 0.05 });
+                        obs.observe(topActions);
+                    }
 
                     if (m.condiciones_medicas) {
                         document.getElementById('tarjeta-medica').style.display = 'block';
@@ -1042,9 +1112,11 @@
                         setTimeout(() => { btn.innerHTML = textoOriginal; safeIcons(); }, 3200);
                     },
                     () => {
-                        alert("Para enviar la ubicación necesitas permitir el acceso al GPS de tu navegador.");
-                        btn.innerHTML = textoOriginal;
+                        const manualMsg = `¡URGENTE! Tengo a ${nombreMascotaGlobal}. No se pudo compartir el GPS automático; estoy cerca de: `;
+                        btn.innerHTML = '<i data-lucide="message-circle" size="15"></i> Abriendo WhatsApp manual...';
                         safeIcons();
+                        window.open(`https://wa.me/${normalizarWa(telefonoDueñoGlobal)}?text=${encodeURIComponent(manualMsg)}`, '_blank', 'noopener,noreferrer');
+                        setTimeout(() => { btn.innerHTML = textoOriginal; safeIcons(); }, 2500);
                     },
                     { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
                 );
@@ -1103,9 +1175,9 @@
                 display.innerText = bpm;
 
                 if (bpm > 160) {
-                    status.innerHTML = '<span style="color: var(--alert-text);">⚠ Ritmo acelerado (taquicardia / dolor)</span>';
+                    status.innerHTML = '<span style="color: var(--alert-text);">⚠ Ritmo acelerado (taquicardia / dolor)</span><br><a href="https://www.google.com/maps/search/veterinaria+urgencias+24+horas" target="_blank" rel="noopener noreferrer" class="link-action" style="margin-top:8px;">Veterinaria 24h cercana ↗</a>';
                 } else if (bpm < 50) {
-                    status.innerHTML = '<span style="color: var(--accent-soft);">⚠ Ritmo lento (bradicardia / hipotermia)</span>';
+                    status.innerHTML = '<span style="color: var(--accent-soft);">⚠ Ritmo lento (bradicardia / hipotermia)</span><br><a href="https://www.google.com/maps/search/veterinaria+urgencias+24+horas" target="_blank" rel="noopener noreferrer" class="link-action" style="margin-top:8px;">Veterinaria 24h cercana ↗</a>';
                 } else {
                     status.innerHTML = '<span style="color: var(--success);">✓ Ritmo normal estimado</span>';
                 }
@@ -1217,13 +1289,44 @@
             return y + lineCount * lineHeight;
         }
 
-        async function generarCartelBusqueda() {
+        function drawQrOnCanvas(ctx, url, x, y, size, fgColor, bgColor) {
+            if (typeof qrcode !== 'function') return false;
+            try {
+                const qr = qrcode(0, 'M');
+                qr.addData(url);
+                qr.make();
+                const count = qr.getModuleCount();
+                const pad = Math.round(size * 0.08);
+                const cell = (size - pad * 2) / count;
+                ctx.fillStyle = bgColor;
+                ctx.fillRect(x, y, size, size);
+                ctx.fillStyle = fgColor;
+                for (let r = 0; r < count; r++) {
+                    for (let c = 0; c < count; c++) {
+                        if (qr.isDark(r, c)) {
+                            ctx.fillRect(
+                                x + pad + c * cell,
+                                y + pad + r * cell,
+                                Math.ceil(cell),
+                                Math.ceil(cell)
+                            );
+                        }
+                    }
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function generarCartelBusqueda(variant = 'ocaso') {
             if (!perfilActualGlobal) return;
-            const btn = document.getElementById('btn-poster');
+            const isAlba = variant === 'alba';
+            const btn = document.getElementById(isAlba ? 'btn-poster-alba' : 'btn-poster-ocaso');
             const original = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<i data-lucide="loader" size="14"></i> Generando cartel...';
+                btn.innerHTML = '<i data-lucide="loader" size="13"></i> Generando...';
                 safeIcons();
             }
 
@@ -1235,32 +1338,72 @@
                 canvas.height = H;
                 const ctx = canvas.getContext('2d');
 
-                // Fondo nocturno editorial ETÉREO
+                const palette = isAlba
+                    ? {
+                        bgTop: '#F6F2EA',
+                        bgBot: '#ECE5D6',
+                        border: 'rgba(27, 25, 18, 0.25)',
+                        bannerBg: '#1B1912',
+                        bannerText: '#F6F2EA',
+                        ring: '#C8733E',
+                        avatarBg: '#E3DAC7',
+                        title: '#1B1912',
+                        accent: '#B85A28',
+                        muted: '#5E584F',
+                        alertBg: 'rgba(184, 75, 42, 0.10)',
+                        alertBorder: '#B84B2A',
+                        alertTitle: '#B84B2A',
+                        boxBg: '#FFFFFF',
+                        boxBorder: 'rgba(27, 25, 18, 0.20)',
+                        qrFg: '#1B1912',
+                        qrBg: '#FFFFFF'
+                    }
+                    : {
+                        bgTop: '#14111A',
+                        bgBot: '#0B090F',
+                        border: 'rgba(221, 142, 92, 0.45)',
+                        bannerBg: '#E06D53',
+                        bannerText: '#121016',
+                        ring: '#DD8E5C',
+                        avatarBg: '#1E1A26',
+                        title: '#F2ECE0',
+                        accent: '#DD8E5C',
+                        muted: '#9D96A8',
+                        alertBg: 'rgba(224, 109, 83, 0.16)',
+                        alertBorder: 'rgba(224, 109, 83, 0.65)',
+                        alertTitle: '#F8B4A6',
+                        boxBg: 'rgba(237, 230, 214, 0.06)',
+                        boxBorder: 'rgba(237, 230, 214, 0.18)',
+                        qrFg: '#121016',
+                        qrBg: '#FFFFFF'
+                    };
+
+                // Fondo Ocaso o Alba
                 const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-                bgGrad.addColorStop(0, '#14111A');
-                bgGrad.addColorStop(1, '#0B090F');
+                bgGrad.addColorStop(0, palette.bgTop);
+                bgGrad.addColorStop(1, palette.bgBot);
                 ctx.fillStyle = bgGrad;
                 ctx.fillRect(0, 0, W, H);
 
-                // Borde fino editorial + franja superior de alerta
-                ctx.strokeStyle = 'rgba(221, 142, 92, 0.45)';
+                // Marco editorial + franja superior de alerta
+                ctx.strokeStyle = palette.border;
                 ctx.lineWidth = 3;
                 ctx.strokeRect(42, 42, W - 84, H - 84);
 
-                ctx.fillStyle = '#E06D53';
-                ctx.fillRect(42, 42, W - 84, 118);
+                ctx.fillStyle = palette.bannerBg;
+                ctx.fillRect(42, 42, W - 84, 114);
 
                 ctx.textAlign = 'center';
-                ctx.fillStyle = '#121016';
-                ctx.font = '700 44px "Space Mono", monospace';
-                ctx.fillText('SE BUSCA · AYÚDAME A VOLVER', W / 2, 116);
+                ctx.fillStyle = palette.bannerText;
+                ctx.font = '700 42px "Space Mono", monospace';
+                ctx.fillText('SE BUSCA · AYÚDAME A VOLVER', W / 2, 114);
 
                 // Foto circular centrada (o emblema si no hay foto)
-                const cx = W / 2, cy = 415, r = 205;
+                const cx = W / 2, cy = 385, r = 185;
                 ctx.save();
                 ctx.beginPath();
                 ctx.arc(cx, cy, r + 10, 0, Math.PI * 2);
-                ctx.strokeStyle = '#DD8E5C';
+                ctx.strokeStyle = palette.ring;
                 ctx.lineWidth = 4;
                 ctx.stroke();
 
@@ -1275,76 +1418,94 @@
                     const dh = petImg.height * scale;
                     ctx.drawImage(petImg, cx - dw / 2, cy - dh / 2, dw, dh);
                 } else {
-                    ctx.fillStyle = '#1E1A26';
+                    ctx.fillStyle = palette.avatarBg;
                     ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-                    ctx.fillStyle = '#DD8E5C';
-                    ctx.font = '700 96px Georgia, serif';
-                    ctx.fillText((m.nombre || 'E').slice(0, 1).toUpperCase(), cx, cy + 32);
+                    ctx.fillStyle = palette.accent;
+                    ctx.font = '700 92px Georgia, serif';
+                    ctx.fillText((m.nombre || 'E').slice(0, 1).toUpperCase(), cx, cy + 30);
                 }
                 ctx.restore();
 
                 // Nombre y raza
-                ctx.fillStyle = '#F2ECE0';
-                ctx.font = '700 84px Georgia, serif';
-                ctx.fillText(String(m.nombre || 'MASCOTA').toUpperCase(), W / 2, 720);
+                ctx.fillStyle = palette.title;
+                ctx.font = '700 78px Georgia, serif';
+                ctx.fillText(String(m.nombre || 'MASCOTA').toUpperCase(), W / 2, 668);
 
-                ctx.fillStyle = '#DD8E5C';
-                ctx.font = '400 30px "Space Mono", monospace';
+                ctx.fillStyle = palette.accent;
+                ctx.font = '400 28px "Space Mono", monospace';
                 const sub = [m.especie_raza, m.sexo].filter(Boolean).join(' · ') || 'MASCOTA PROTEGIDA POR ETÉREO';
-                ctx.fillText(sub.slice(0, 44).toUpperCase(), W / 2, 775);
+                ctx.fillText(sub.slice(0, 44).toUpperCase(), W / 2, 718);
 
                 // Alerta médica (si existe)
-                let nextY = 845;
+                let nextY = 772;
                 if (m.condiciones_medicas) {
-                    ctx.fillStyle = 'rgba(224, 109, 83, 0.16)';
-                    ctx.fillRect(92, nextY - 38, W - 184, 126);
-                    ctx.strokeStyle = 'rgba(224, 109, 83, 0.65)';
+                    ctx.fillStyle = palette.alertBg;
+                    ctx.fillRect(82, nextY - 32, W - 164, 114);
+                    ctx.strokeStyle = palette.alertBorder;
                     ctx.lineWidth = 2;
-                    ctx.strokeRect(92, nextY - 38, W - 184, 126);
-                    ctx.fillStyle = '#F8B4A6';
-                    ctx.font = '700 22px "Space Mono", monospace';
+                    ctx.strokeRect(82, nextY - 32, W - 164, 114);
+                    ctx.fillStyle = palette.alertTitle;
+                    ctx.font = '700 20px "Space Mono", monospace';
                     ctx.fillText('⚠ ALERTA MÉDICA', W / 2, nextY);
-                    ctx.fillStyle = '#F2ECE0';
-                    ctx.font = '400 26px sans-serif';
-                    wrapCanvasText(ctx, m.condiciones_medicas, W / 2, nextY + 38, W - 240, 34, 2);
-                    nextY += 130;
+                    ctx.fillStyle = palette.title;
+                    ctx.font = '400 24px sans-serif';
+                    wrapCanvasText(ctx, m.condiciones_medicas, W / 2, nextY + 34, W - 210, 30, 2);
+                    nextY += 116;
                 }
 
-                // Caja de teléfonos grandes
-                ctx.fillStyle = 'rgba(237, 230, 214, 0.06)';
-                ctx.fillRect(92, nextY, W - 184, 210);
-                ctx.strokeStyle = 'rgba(237, 230, 214, 0.18)';
+                // Bloque de contacto + QR escaneable en vivo
+                const boxH = 264;
+                const boxTop = nextY + 12;
+                ctx.fillStyle = palette.boxBg;
+                ctx.fillRect(82, boxTop, W - 164, boxH);
+                ctx.strokeStyle = palette.boxBorder;
                 ctx.lineWidth = 2;
-                ctx.strokeRect(92, nextY, W - 184, 210);
+                ctx.strokeRect(82, boxTop, W - 164, boxH);
 
-                ctx.fillStyle = '#9D96A8';
-                ctx.font = '400 22px "Space Mono", monospace';
-                ctx.fillText('SI LO VES O LO TIENES, COMUNÍCATE DE INMEDIATO:', W / 2, nextY + 48);
+                const qrSize = 200;
+                const qrX = W - 82 - qrSize - 26;
+                const qrY = boxTop + 32;
+                const liveUrl = `https://p.etereomx.com/${encodeURIComponent(String(idMascota || '').toUpperCase())}`;
+                const drewQr = drawQrOnCanvas(ctx, liveUrl, qrX, qrY, qrSize, palette.qrFg, palette.qrBg);
 
-                ctx.fillStyle = '#F2ECE0';
-                ctx.font = '700 50px "Space Mono", monospace';
-                ctx.fillText(m.contacto_principal?.telefono || 'VER FICHA DIGITAL', W / 2, nextY + 118);
+                // Teléfonos a la izquierda (o centrados si no cargó QR)
+                ctx.textAlign = drewQr ? 'left' : 'center';
+                const tx = drewQr ? 114 : W / 2;
+                const maxTxtW = drewQr ? 610 : 880;
 
-                ctx.fillStyle = '#DD8E5C';
-                ctx.font = '400 26px "Space Mono", monospace';
+                ctx.fillStyle = palette.muted;
+                ctx.font = '400 20px "Space Mono", monospace';
+                ctx.fillText('SI LO VES, COMUNÍCATE DE INMEDIATO:', tx, boxTop + 56, maxTxtW);
+
+                ctx.fillStyle = palette.title;
+                ctx.font = '700 44px "Space Mono", monospace';
+                ctx.fillText(m.contacto_principal?.telefono || 'ESCANEA EL QR', tx, boxTop + 118, maxTxtW);
+
+                ctx.fillStyle = palette.accent;
+                ctx.font = '700 23px "Space Mono", monospace';
                 const extraLine = m.contacto_emergencia?.telefono
                     ? `EMERGENCIA: ${m.contacto_emergencia.telefono}`
                     : (m.contacto_principal?.nombre ? `TUTOR: ${m.contacto_principal.nombre}` : '');
-                if (extraLine) ctx.fillText(extraLine, W / 2, nextY + 172);
+                if (extraLine) ctx.fillText(extraLine, tx, boxTop + 168, maxTxtW);
 
-                // Pie de página con URL en vivo
-                ctx.fillStyle = '#9D96A8';
-                ctx.font = '400 22px "Space Mono", monospace';
-                ctx.fillText(`FICHA EN VIVO Y GPS: ${window.location.host}/${String(idMascota || '').toUpperCase()}`, W / 2, H - 106);
+                ctx.fillStyle = palette.muted;
+                ctx.font = '400 18px "Space Mono", monospace';
+                ctx.fillText(drewQr ? 'ESCANEA EL QR PARA ENVIAR GPS →' : `FICHA EN VIVO: ${liveUrl}`, tx, boxTop + 216, maxTxtW);
 
-                ctx.fillStyle = '#DD8E5C';
-                ctx.font = '700 20px "Space Mono", monospace';
-                ctx.fillText('ETÉREO PET ID · WWW.ETEREOMX.COM', W / 2, H - 68);
+                // Pie de página editorial
+                ctx.textAlign = 'center';
+                ctx.fillStyle = palette.muted;
+                ctx.font = '400 20px "Space Mono", monospace';
+                ctx.fillText(`FICHA EN VIVO: P.ETEREOMX.COM/${String(idMascota || '').toUpperCase()}`, W / 2, H - 104);
+
+                ctx.fillStyle = palette.accent;
+                ctx.font = '700 19px "Space Mono", monospace';
+                ctx.fillText(`ETÉREO PET ID · EDICIÓN ${isAlba ? 'ALBA' : 'OCASO'} · WWW.ETEREOMX.COM`, W / 2, H - 68);
 
                 const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
                 if (!blob) throw new Error('NO_BLOB');
 
-                const filename = `SE_BUSCA_${(m.nombre || 'MASCOTA').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+                const filename = `SE_BUSCA_${(m.nombre || 'MASCOTA').replace(/[^a-zA-Z0-9_-]/g, '_')}_${isAlba ? 'ALBA' : 'OCASO'}.png`;
                 const file = new File([blob], filename, { type: 'image/png' });
 
                 if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
