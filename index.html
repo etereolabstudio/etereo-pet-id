@@ -927,29 +927,31 @@
         }
 
         async function cargarPerfilPetId(id) {
-            // 1. Prioridad a placas históricas estáticas en datos/<ID>.json (0 riesgo para placas existentes)
+            // 1. Primero consulta Supabase (permite editar en vivo en 1 segundo tanto placas nuevas como anteriores importadas)
             try {
-                const resLocal = await fetch(`datos/${encodeURIComponent(id)}.json?nocache=${Date.now()}`);
-                if (resLocal.ok) {
-                    return await resLocal.json();
+                const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+                const resRemote = await fetch(SUPABASE_PET_RPC, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        apikey: SUPABASE_PET_KEY,
+                        Authorization: `Bearer ${SUPABASE_PET_KEY}`
+                    },
+                    body: JSON.stringify({ p_code: id }),
+                    signal: ctrl ? ctrl.signal : undefined
+                });
+                if (timer) clearTimeout(timer);
+                if (resRemote.ok) {
+                    const data = await resRemote.json().catch(() => null);
+                    if (data && data.ok) return data;
                 }
             } catch (e) {}
 
-            // 2. Fallback en tiempo real a perfiles creados desde ETÉREO Manager (Supabase RPC segura)
-            const resRemote = await fetch(SUPABASE_PET_RPC, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    apikey: SUPABASE_PET_KEY,
-                    Authorization: `Bearer ${SUPABASE_PET_KEY}`
-                },
-                body: JSON.stringify({ p_code: id })
-            });
-
-            if (!resRemote.ok) throw new Error('ID_NO_ENCONTRADO');
-            const data = await resRemote.json().catch(() => null);
-            if (!data || !data.ok) throw new Error('ID_NO_ENCONTRADO');
-            return data;
+            // 2. Respaldo estático automático para las 6 placas históricas en datos/<ID>.json
+            const resLocal = await fetch(`datos/${encodeURIComponent(id)}.json?nocache=${Date.now()}`);
+            if (!resLocal.ok) throw new Error('ID_NO_ENCONTRADO');
+            return await resLocal.json();
         }
 
         // ========================================================
