@@ -165,7 +165,7 @@
         /* interacción: destello de obturador, no coin-flip. Sweep de luz + leve brillo, estable en ambos temas */
         .profile-pic-container { isolation: isolate; }
         .profile-pic-container::after {
-            content: ''; position: absolute; top: 4px; left: 4px; width: 144px; height: 144px; border-radius: 50%;
+            content: ''; position: absolute; top: 16px; left: 16px; width: 144px; height: 144px; border-radius: 50%;
             background: linear-gradient(115deg, transparent 30%, rgba(237,230,214,0.55) 48%, transparent 66%);
             opacity: 0; pointer-events: none; z-index: 2; mix-blend-mode: overlay;
         }
@@ -481,7 +481,7 @@
                         <div class="mono" style="font-size: 0.65rem; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 8px;">Físico + Digital</div>
                         <h3 style="font-size: 1.3rem; color: var(--title-color); margin-bottom: 6px; display: flex; align-items: center; justify-content: inherit; gap: 8px;"><i data-lucide="qr-code" size="18" style="color: var(--accent);"></i> Conexión Digital</h3>
                         <p style="font-size: 0.9rem; color: var(--text-color); line-height: 1.5;">La placa física se convierte en la entrada a un expediente digital consultable desde cualquier teléfono.</p>
-                        <ul class="catalog-list"><li>Grabado láser frontal</li><li>QR trasero</li><li>Perfil digital actualizable</li></ul>
+                        <ul class="catalog-list"><li>Grabado láser frontal + QR trasero</li><li>Perfil digital actualizable + envío de GPS</li><li>Cartel "Se busca" instantáneo + alerta de golpe de calor</li></ul>
                     </div>
                     <div class="nivel-precio">
                         <div class="mono" style="font-size: 1.3rem; color: var(--title-color); font-weight: 700; margin-bottom: 10px;">$149 MXN</div>
@@ -638,7 +638,7 @@
                     <span class="label">Dirección</span>
                     <span id="direccion" class="value" style="text-align: left;">—</span>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color);">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--card-border);">
                     <button id="btn-share-ficha" type="button" class="btn btn-location" style="margin: 0; padding: 11px 10px; font-size: 0.68rem;" onclick="compartirFicha()">
                         <i data-lucide="share-2" size="14"></i> Compartir ficha
                     </button>
