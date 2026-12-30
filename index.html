@@ -831,6 +831,40 @@
 
         verificarEstresTermico();
 
+        const SUPABASE_PET_RPC = 'https://azihozkxamqthvgqfdba.supabase.co/rest/v1/rpc/get_public_pet_profile';
+        const SUPABASE_PET_KEY = 'sb_publishable_0OBtYGvR-o7oqIUBd-FJKg_XWCRVV_h';
+
+        function normalizarWa(tel) {
+            const digits = String(tel || '').replace(/\D/g, '');
+            return digits.length === 10 ? `52${digits}` : digits;
+        }
+
+        async function cargarPerfilPetId(id) {
+            // 1. Prioridad a placas históricas estáticas en datos/<ID>.json (0 riesgo para placas existentes)
+            try {
+                const resLocal = await fetch(`datos/${encodeURIComponent(id)}.json?nocache=${Date.now()}`);
+                if (resLocal.ok) {
+                    return await resLocal.json();
+                }
+            } catch (e) {}
+
+            // 2. Fallback en tiempo real a perfiles creados desde ETÉREO Manager (Supabase RPC segura)
+            const resRemote = await fetch(SUPABASE_PET_RPC, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    apikey: SUPABASE_PET_KEY,
+                    Authorization: `Bearer ${SUPABASE_PET_KEY}`
+                },
+                body: JSON.stringify({ p_code: id })
+            });
+
+            if (!resRemote.ok) throw new Error('ID_NO_ENCONTRADO');
+            const data = await resRemote.json().catch(() => null);
+            if (!data || !data.ok) throw new Error('ID_NO_ENCONTRADO');
+            return data;
+        }
+
         // ========================================================
         // EL MULTIPLEXOR: Decide qué contenedor mostrar
         // ========================================================
@@ -844,11 +878,7 @@
             document.getElementById('landing-view').style.display = 'none';
             document.getElementById('profile-view').style.display = 'flex';
 
-            fetch(`datos/${idMascota}.json?nocache=${new Date().getTime()}`)
-                .then(r => {
-                    if (!r.ok) throw new Error('ID_NO_ENCONTRADO');
-                    return r.json();
-                })
+            cargarPerfilPetId(idMascota)
                 .then(m => {
                     nombreMascotaGlobal = m.nombre;
 
@@ -865,14 +895,17 @@
 
                     if (m.foto) {
                         const imgEl = document.getElementById('foto');
-                        imgEl.src = `fotos/${m.foto}?v=${new Date().getTime()}`;
+                        imgEl.src = /^https?:\/\//i.test(m.foto)
+                            ? m.foto
+                            : `fotos/${m.foto}?v=${new Date().getTime()}`;
                     } else {
                         document.querySelector('.profile-pic-container').style.display = 'none';
                     }
 
                     telefonoDueñoGlobal = (m.contacto_principal?.telefono || '').replace(/[^0-9+]/g, '');
+                    const waDueño = normalizarWa(telefonoDueñoGlobal);
                     document.getElementById('btn-llamar').href = `tel:${telefonoDueñoGlobal}`;
-                    document.getElementById('btn-wa').href = `https://wa.me/${telefonoDueñoGlobal.replace('+','')}?text=¡Hola!%20Escaneé%20la%20placa%20de%20${m.nombre}%20y%20lo%20tengo%20conmigo.`;
+                    document.getElementById('btn-wa').href = `https://wa.me/${waDueño}?text=${encodeURIComponent(`¡Hola! Escaneé la placa de ${m.nombre} y lo tengo conmigo.`)}`;
 
                     if (m.condiciones_medicas) {
                         document.getElementById('tarjeta-medica').style.display = 'block';
@@ -968,7 +1001,7 @@
                         const lonDir = lon >= 0 ? 'E' : 'O';
                         btn.innerHTML = `<i data-lucide="check" size="15"></i> Ubicación enviada · ${latAbs}°${latDir} · ${lonAbs}°${lonDir}`;
                         safeIcons();
-                        window.open(`https://wa.me/${telefonoDueñoGlobal.replace('+','')}?text=${encodeURIComponent(mensaje)}`, '_blank');
+                        window.open(`https://wa.me/${normalizarWa(telefonoDueñoGlobal)}?text=${encodeURIComponent(mensaje)}`, '_blank');
 
                         setTimeout(() => { btn.innerHTML = textoOriginal; safeIcons(); }, 3200);
                     },
